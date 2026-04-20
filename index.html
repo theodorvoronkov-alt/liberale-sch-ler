@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSS Ultra System</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js"></script>
+
+<style>
+body{margin:0;font-family:sans-serif;background:#0a0a0a;color:white;text-align:center;}
+section{padding:50px;}
+input,textarea{width:90%;margin:5px;padding:10px;border-radius:8px;border:none;}
+button{padding:10px 20px;border:none;background:#FFD700;color:black;border-radius:20px;cursor:pointer;margin:5px;}
+.card{background:#111;margin:10px;padding:15px;border-radius:12px;}
+.admin{display:none;background:#111;padding:20px;}
+img{max-width:100%;border-radius:12px;}
+</style>
+</head>
+
+<body>
+
+<section>
+<h1 id="title">Loading...</h1>
+<p id="desc"></p>
+<img id="heroImg">
+<br>
+<a href="https://chat.whatsapp.com/EV4ZVHmGXlCE0nD7SJoBLZ?mode=gi_t" target="_blank">
+<button>WhatsApp beitreten</button>
+</a>
+</section>
+
+<button onclick="login()">Admin Login</button>
+
+<div class="admin" id="admin">
+
+<h2>Content Editor</h2>
+<input id="tTitle" placeholder="Titel">
+<input id="tDesc" placeholder="Beschreibung">
+<input type="file" id="imgUpload">
+<button onclick="uploadImg()">Bild hochladen</button>
+<button onclick="saveContent()">Speichern</button>
+
+<h2>Beschlüsse</h2>
+<input id="bTitle" placeholder="Titel">
+<textarea id="bText" placeholder="Text"></textarea>
+<button onclick="addBeschluss()">Hinzufügen</button>
+<div id="beschl"></div>
+
+<h2>Mitglieder</h2>
+<input id="mName" placeholder="Name">
+<input id="mRole" placeholder="Rolle">
+<button onclick="addMember()">Hinzufügen</button>
+<div id="members"></div>
+
+</div>
+
+<script>
+// 🔥 FIREBASE CONFIG EINTRAGEN
+const firebaseConfig = {
+  apiKey: "XXXX",
+  authDomain: "XXXX",
+  projectId: "XXXX",
+  storageBucket: "XXXX"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const db = firebase.firestore();
+const auth = firebase.auth();
+const storage = firebase.storage();
+
+// LOAD CONTENT
+async function load(){
+  const doc = await db.collection("site").doc("main").get();
+  if(doc.exists){
+    const d = doc.data();
+    title.innerText = d.title;
+    desc.innerText = d.desc;
+    heroImg.src = d.img;
+  }
+}
+
+// SAVE CONTENT
+async function saveContent(){
+  await db.collection("site").doc("main").set({
+    title: tTitle.value,
+    desc: tDesc.value,
+    img: heroImg.src
+  });
+  load();
+}
+
+// IMAGE UPLOAD
+async function uploadImg(){
+  const file = imgUpload.files[0];
+  const ref = storage.ref().child("images/"+file.name);
+  await ref.put(file);
+  const url = await ref.getDownloadURL();
+  heroImg.src = url;
+}
+
+// LOGIN
+function login(){
+  const email = prompt("Email:");
+  const pw = prompt("Passwort:");
+  auth.signInWithEmailAndPassword(email,pw)
+  .then(()=>admin.style.display="block")
+  .catch(()=>alert("Login fehlgeschlagen"));
+}
+
+// BESCHLÜSSE
+async function addBeschluss(){
+  await db.collection("beschl").add({
+    title:bTitle.value,
+    text:bText.value
+  });
+  loadBeschl();
+}
+
+async function loadBeschl(){
+  beschl.innerHTML="";
+  const snap = await db.collection("beschl").get();
+  snap.forEach(doc=>{
+    const d=doc.data();
+    beschl.innerHTML+=`
+    <div class="card">
+      <h3>${d.title}</h3>
+      <p>${d.text}</p>
+      <button onclick="delBeschl('${doc.id}')">Löschen</button>
+    </div>`;
+  });
+}
+
+function delBeschl(id){
+  db.collection("beschl").doc(id).delete();
+  loadBeschl();
+}
+
+// MITGLIEDER
+async function addMember(){
+  await db.collection("members").add({
+    name:mName.value,
+    role:mRole.value
+  });
+  loadMembers();
+}
+
+async function loadMembers(){
+  members.innerHTML="";
+  const snap = await db.collection("members").get();
+  snap.forEach(doc=>{
+    const d=doc.data();
+    members.innerHTML+=`
+    <div class="card">
+      <b>${d.name}</b> – ${d.role}
+    </div>`;
+  });
+}
+
+// INIT
+load();
+loadBeschl();
+loadMembers();
+</script>
+
+</body>
+</html>
